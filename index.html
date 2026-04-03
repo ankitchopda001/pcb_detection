@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>PCB Inspector AI | Defect Detection</title>
+    <!-- Google Fonts & Font Awesome -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(145deg, #eef2f9 0%, #d9e0ec 100%);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            padding: 2rem 1.5rem;
+            color: #1a2634;
+        }
+
+        /* main container */
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        /* header */
+        .brand {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        .brand h1 {
+            font-size: 2.2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #0f2b3d, #1b4f6e);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            letter-spacing: -0.3px;
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .brand h1 i {
+            background: none;
+            color: #2c7da0;
+            font-size: 2rem;
+        }
+        .brand p {
+            color: #2c3e4e;
+            font-weight: 500;
+            margin-top: 8px;
+            font-size: 1rem;
+            background: rgba(255,255,240,0.6);
+            display: inline-block;
+            padding: 0.3rem 1.2rem;
+            border-radius: 60px;
+            backdrop-filter: blur(2px);
+        }
+
+        /* main card */
+        .card {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(2px);
+            border-radius: 2rem;
+            box-shadow: 0 25px 45px -12px rgba(0, 0, 0, 0.25), 0 1px 2px rgba(0,0,0,0.05);
+            padding: 2rem 1.8rem;
+            transition: all 0.2s ease;
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+
+        /* upload zone */
+        .upload-zone {
+            background: #f8fafd;
+            border: 2px dashed #bdd3e8;
+            border-radius: 1.8rem;
+            padding: 2rem 1.5rem;
+            text-align: center;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            margin-bottom: 1.8rem;
+        }
+        .upload-zone.drag-over {
+            border-color: #2c7da0;
+            background: #eaf4fc;
+            transform: scale(0.99);
+        }
+        .upload-icon {
+            font-size: 3rem;
+            color: #3a7ca5;
+            margin-bottom: 0.8rem;
+        }
+        .upload-zone h3 {
+            font-weight: 600;
+            font-size: 1.25rem;
+            color: #1f5068;
+        }
+        .upload-zone p {
+            color: #5a6e7c;
+            margin-top: 8px;
+            font-size: 0.9rem;
+        }
+        .file-hint {
+            background: #e9edf2;
+            display: inline-block;
+            padding: 6px 16px;
+            border-radius: 40px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: #1f5068;
+            margin-top: 12px;
+        }
+        .file-input-hidden {
+            display: none;
+        }
+
+        /* preview area */
+        .preview-area {
+            margin: 1rem 0 1.5rem 0;
+            text-align: center;
+        }
+        .image-preview {
+            max-width: 100%;
+            max-height: 280px;
+            border-radius: 1.2rem;
+            box-shadow: 0 12px 22px -8px rgba(0, 0, 0, 0.2);
+            object-fit: contain;
+            background: #eef2f5;
+            border: 1px solid #cbdbe2;
+        }
+        .preview-placeholder {
+            background: #eef2f5;
+            border-radius: 1.2rem;
+            padding: 2rem;
+            text-align: center;
+            color: #6f8eaa;
+            font-size: 0.9rem;
+            border: 1px solid #dce5ec;
+        }
+        .file-info {
+            font-size: 0.8rem;
+            color: #2c6079;
+            margin-top: 8px;
+            font-weight: 500;
+        }
+
+        /* button */
+        .predict-btn {
+            background: linear-gradient(95deg, #1f5e7e, #123e55);
+            border: none;
+            width: 100%;
+            padding: 1rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 3rem;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 6px 14px rgba(0, 32, 64, 0.2);
+            margin: 1rem 0 0.5rem 0;
+        }
+        .predict-btn:hover:not(:disabled) {
+            background: linear-gradient(95deg, #277a9e, #154f6b);
+            transform: translateY(-2px);
+            box-shadow: 0 12px 20px -8px rgba(0,0,0,0.3);
+        }
+        .predict-btn:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top: 2px solid white;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            display: inline-block;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* result card */
+        .result-section {
+            margin-top: 2rem;
+            border-radius: 1.5rem;
+            background: #ffffffd9;
+            backdrop-filter: blur(4px);
+            transition: all 0.2s;
+        }
+        .result-card {
+            padding: 1.2rem 1.5rem;
+            border-radius: 1.5rem;
+            background: #ffffff;
+            box-shadow: 0 5px 12px rgba(0,0,0,0.05);
+            border-left: 6px solid #cbdbe2;
+        }
+        .verdict {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            justify-content: space-between;
+        }
+        .verdict-badge {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .badge-icon {
+            font-size: 2.2rem;
+        }
+        .badge-text {
+            font-size: 1.7rem;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+        }
+        .confidence-wrapper {
+            background: #f0f4f9;
+            border-radius: 1.5rem;
+            padding: 0.8rem 1.2rem;
+            margin-top: 1rem;
+        }
+        .confidence-header {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 500;
+            margin-bottom: 6px;
+            color: #1e4660;
+        }
+        .progress-bar-bg {
+            background: #dee4ec;
+            border-radius: 40px;
+            height: 12px;
+            overflow: hidden;
+            width: 100%;
+        }
+        .progress-fill {
+            background: linear-gradient(90deg, #2c7da0, #4895b6);
+            width: 0%;
+            height: 100%;
+            border-radius: 40px;
+            transition: width 0.35s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        }
+        .confidence-percent {
+            font-weight: 700;
+            color: #0f3b4f;
+        }
+        .msg-info {
+            font-size: 0.8rem;
+            color: #5b7c93;
+            margin-top: 12px;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 12px;
+            text-align: center;
+        }
+        .error-message {
+            background: #fee9e6;
+            border-radius: 1.2rem;
+            padding: 1rem;
+            color: #bc3f2e;
+            font-weight: 500;
+            margin-top: 1rem;
+            text-align: center;
+        }
+        .reset-note {
+            font-size: 0.75rem;
+            margin-top: 1rem;
+            text-align: center;
+            color: #6f8ea7;
+        }
+        footer {
+            text-align: center;
+            margin-top: 2rem;
+            font-size: 0.75rem;
+            color: #4a6276;
+        }
+        @media (max-width: 600px) {
+            body { padding: 1rem; }
+            .card { padding: 1.2rem; }
+            .badge-text { font-size: 1.2rem; }
+            .verdict { flex-direction: column; align-items: flex-start; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="brand">
+        <h1>
+            <i class="fas fa-microchip"></i> 
+            PCB Inspector AI
+        </h1>
+        <p><i class="fas fa-robot"></i>  Deep learning defect analysis · pass / defect classification</p>
+    </div>
+
+    <div class="card">
+        <!-- Drag & Drop + Click Zone -->
+        <div id="uploadZone" class="upload-zone">
+            <div class="upload-icon">
+                <i class="fas fa-cloud-upload-alt"></i>
+            </div>
+            <h3>Upload PCB image</h3>
+            <p>Drag & drop or click to browse</p>
+            <div class="file-hint">
+                <i class="fas fa-image"></i> PNG, JPG, WEBP (Max 15MB)
+            </div>
+            <input type="file" id="fileInput" class="file-input-hidden" accept="image/jpeg,image/png,image/webp,image/jpg">
+        </div>
+
+        <!-- Image Preview Area -->
+        <div id="previewArea" class="preview-area">
+            <div id="previewPlaceholder" class="preview-placeholder">
+                <i class="fas fa-camera" style="font-size: 2rem; opacity: 0.5;"></i>
+                <p>No image selected</p>
+            </div>
+            <img id="previewImage" class="image-preview" style="display: none;" alt="PCB Preview">
+            <div id="fileInfo" class="file-info"></div>
+        </div>
+
+        <!-- Predict Button -->
+        <button id="predictBtn" class="predict-btn" disabled>
+            <i class="fas fa-microscope"></i> 
+            <span id="btnText">Analyze PCB</span>
+        </button>
+        <div class="reset-note">
+            <i class="fas fa-info-circle"></i> Upload a clear photo of PCB top/bottom surface
+        </div>
+    </div>
+
+    <!-- Results Card -->
+    <div id="resultContainer" class="result-section" style="margin-top: 1.5rem;"></div>
+    <footer>
+        <i class="fas fa-brain"></i> AI-powered quality inspection · confidence score indicates model certainty
+    </footer>
+</div>
+
+<script>
+    // DOM elements
+    const uploadZone = document.getElementById('uploadZone');
+    const fileInput = document.getElementById('fileInput');
+    const previewPlaceholder = document.getElementById('previewPlaceholder');
+    const previewImage = document.getElementById('previewImage');
+    const fileInfo = document.getElementById('fileInfo');
+    const predictBtn = document.getElementById('predictBtn');
+    const btnTextSpan = document.getElementById('btnText');
+    const resultContainer = document.getElementById('resultContainer');
+
+    let selectedFile = null;
+    let isLoading = false;
+
+    // Helper: reset result display area
+    function resetResultDisplay() {
+        if (resultContainer) {
+            resultContainer.innerHTML = '';
+        }
+    }
+
+    // Display error in result area
+    function showError(message, isNetwork = false) {
+        resetResultDisplay();
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'error-message';
+        errorDiv.innerHTML = `<i class="fas fa-exclamation-triangle"></i> ${message}`;
+        resultContainer.appendChild(errorDiv);
+    }
+
+    // Show prediction result with confidence, label
+    function displayPrediction(label, confidence) {
+        resetResultDisplay();
+        const isPass = (label === 'pass' || label === 'Pass' || label === 'working' || label === 'PASS');
+        const isDefect = (label === 'defect' || label === 'Defect' || label === 'DEFECT' || label === 'defective');
+        
+        let verdictText = '';
+        let verdictIcon = '';
+        let bgColor = '';
+        let borderColor = '';
+        
+        if (isPass) {
+            verdictText = 'PCB WORKING ✓';
+            verdictIcon = '<i class="fas fa-check-circle" style="color: #2b7a3e;"></i>';
+            bgColor = '#e6f4ea';
+            borderColor = '#2e7d32';
+        } else if (isDefect) {
+            verdictText = 'PCB DEFECTIVE ✗';
+            verdictIcon = '<i class="fas fa-exclamation-triangle" style="color: #c33c2a;"></i>';
+            bgColor = '#feece8';
+            borderColor = '#c62828';
+        } else {
+            verdictText = `Prediction: ${label}`;
+            verdictIcon = '<i class="fas fa-microchip"></i>';
+            bgColor = '#f0f2f5';
+            borderColor = '#6c757d';
+        }
+
+        const confidencePercent = (confidence * 100).toFixed(1);
+        const fillWidth = (confidence * 100).toFixed(2);
+
+        // Build result card
+        const resultCard = document.createElement('div');
+        resultCard.className = 'result-card';
+        resultCard.style.borderLeftColor = borderColor;
+        resultCard.style.backgroundColor = bgColor;
+        
+        resultCard.innerHTML = `
+            <div class="verdict">
+                <div class="verdict-badge">
+                    <span class="badge-icon">${verdictIcon}</span>
+                    <span class="badge-text" style="color: ${borderColor};">${verdictText}</span>
+                </div>
+                <div>
+                    <i class="fas fa-chart-line"></i> Confidence score
+                </div>
+            </div>
+            <div class="confidence-wrapper">
+                <div class="confidence-header">
+                    <span><i class="fas fa-percent"></i> Model certainty</span>
+                    <span class="confidence-percent">${confidencePercent}%</span>
+                </div>
+                <div class="progress-bar-bg">
+                    <div class="progress-fill" style="width: ${fillWidth}%;"></div>
+                </div>
+                <div class="msg-info">
+                    <i class="fas fa-chart-simple"></i> Confidence reflects AI reliability. 
+                    ${confidence > 0.7 ? 'High confidence prediction.' : (confidence > 0.4 ? 'Moderate confidence — manual review suggested.' : 'Low confidence — consider re-uploading a clearer image.')}
+                </div>
+            </div>
+        `;
+        
+        resultContainer.appendChild(resultCard);
+    }
+
+    // Update button loading state
+    function setLoading(loading) {
+        isLoading = loading;
+        if (loading) {
+            predictBtn.disabled = true;
+            btnTextSpan.innerHTML = '<span class="spinner"></span> Analyzing...';
+        } else {
+            predictBtn.disabled = (selectedFile === null);
+            btnTextSpan.innerHTML = '<i class="fas fa-microscope"></i> Analyze PCB';
+        }
+    }
+
+    // Call backend API
+    async function sendPredictionRequest(file) {
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        // Use relative endpoint: assumes backend is on same origin at /predict
+        const endpoint = 'http://127.0.0.1:8000/predict';
+        
+        try {
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                body: formData,
+                // Do NOT set Content-Type header manually; browser sets correct boundary with multipart
+            });
+            
+            if (!response.ok) {
+                let errorDetail = `Server error (${response.status})`;
+                try {
+                    const errorJson = await response.json();
+                    errorDetail = errorJson.detail || errorJson.message || errorDetail;
+                } catch(e) { /* ignore */ }
+                throw new Error(errorDetail);
+            }
+            
+            const data = await response.json();
+            // expected: { prediction: "pass" or "defect", confidence: number }
+            if (data && typeof data.prediction !== 'undefined' && typeof data.confidence !== 'undefined') {
+                const label = data.prediction;
+                let confidenceValue = Number(data.confidence);
+                if (isNaN(confidenceValue)) confidenceValue = 0;
+                // clamp confidence between 0-1
+                confidenceValue = Math.min(1.0, Math.max(0.0, confidenceValue));
+                displayPrediction(label, confidenceValue);
+            } else {
+                throw new Error('Invalid API response format');
+            }
+        } catch (err) {
+            console.error('Prediction error:', err);
+            let friendlyMsg = `Prediction failed: ${err.message || 'Unknown error'}`;
+            if (err.message.includes('Failed to fetch') || err.message.includes('NetworkError')) {
+                friendlyMsg = 'Cannot reach prediction API. Make sure backend is running on same origin at /predict. CORS or connection issue.';
+            }
+            showError(friendlyMsg);
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    // validate file (type & size)
+    function validateFile(file) {
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
+        if (!allowedTypes.includes(file.type)) {
+            showError('Unsupported file type. Please upload JPEG, PNG or WEBP image.');
+            return false;
+        }
+        const maxSize = 15 * 1024 * 1024; // 15MB
+        if (file.size > maxSize) {
+            showError('File too large. Max size is 15MB.');
+            return false;
+        }
+        return true;
+    }
+
+    // handle file selection & preview
+    function handleFile(file) {
+        if (!file) return;
+        if (!validateFile(file)) {
+            resetFilePreview();
+            selectedFile = null;
+            predictBtn.disabled = true;
+            return;
+        }
+        
+        selectedFile = file;
+        
+        // preview image
+        if (previewImage && previewPlaceholder) {
+            const objectUrl = URL.createObjectURL(file);
+            previewImage.src = objectUrl;
+            previewImage.style.display = 'block';
+            previewPlaceholder.style.display = 'none';
+            // clean up previous blob URL on next selection to avoid memory leak
+            previewImage.onload = () => {
+                URL.revokeObjectURL(objectUrl);
+            };
+        } else {
+            if(previewPlaceholder) previewPlaceholder.style.display = 'block';
+            if(previewImage) previewImage.style.display = 'none';
+        }
+        
+        // file info text
+        const fileSizeKB = (file.size / 1024).toFixed(1);
+        fileInfo.innerHTML = `<i class="fas fa-file-image"></i> ${file.name} &nbsp;| ${fileSizeKB} KB`;
+        
+        // reset any previous result
+        resetResultDisplay();
+        predictBtn.disabled = false;
+    }
+    
+    function resetFilePreview() {
+        if (previewImage) {
+            previewImage.style.display = 'none';
+            previewImage.src = '';
+        }
+        if (previewPlaceholder) previewPlaceholder.style.display = 'flex';
+        fileInfo.innerHTML = '';
+        selectedFile = null;
+        predictBtn.disabled = true;
+        resetResultDisplay();
+    }
+
+    // triggered by input change
+    function onFileInputChange(event) {
+        const files = event.target.files;
+        if (files && files.length > 0) {
+            handleFile(files[0]);
+        } else {
+            resetFilePreview();
+        }
+    }
+
+    // Drag & Drop Handlers
+    function setupDragAndDrop() {
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            uploadZone.addEventListener(eventName, preventDefaults, false);
+        });
+        
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        
+        ['dragenter', 'dragover'].forEach(eventName => {
+            uploadZone.addEventListener(eventName, highlight, false);
+        });
+        ['dragleave', 'drop'].forEach(eventName => {
+            uploadZone.addEventListener(eventName, unhighlight, false);
+        });
+        
+        function highlight() {
+            uploadZone.classList.add('drag-over');
+        }
+        function unhighlight() {
+            uploadZone.classList.remove('drag-over');
+        }
+        
+        uploadZone.addEventListener('drop', handleDrop, false);
+        
+        function handleDrop(e) {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files && files.length > 0) {
+                const droppedFile = files[0];
+                if (validateFile(droppedFile)) {
+                    handleFile(droppedFile);
+                    // sync file input for consistency
+                    const dataTransfer = new DataTransfer();
+                    dataTransfer.items.add(droppedFile);
+                    fileInput.files = dataTransfer.files;
+                } else {
+                    resetFilePreview();
+                }
+            } else {
+                resetFilePreview();
+            }
+        }
+    }
+    
+    // Click to trigger hidden file input
+    function setupClickZone() {
+        uploadZone.addEventListener('click', (e) => {
+            // avoid triggering if clicking inside children that may have separate logic (but fine)
+            if (e.target === uploadZone || uploadZone.contains(e.target)) {
+                fileInput.click();
+            }
+        });
+        fileInput.addEventListener('change', onFileInputChange);
+    }
+    
+    // Predict button event
+    function setupPredict() {
+        predictBtn.addEventListener('click', async () => {
+            if (isLoading) return;
+            if (!selectedFile) {
+                showError('Please select a PCB image first.');
+                return;
+            }
+            setLoading(true);
+            // clear previous error/prediction before new request
+            resetResultDisplay();
+            await sendPredictionRequest(selectedFile);
+        });
+    }
+    
+    // Initial preview placeholder style: ensure placeholder visible if no image
+    function initUI() {
+        if (previewPlaceholder && previewImage) {
+            previewImage.style.display = 'none';
+            previewPlaceholder.style.display = 'flex';
+        }
+        predictBtn.disabled = true;
+        resetResultDisplay();
+        // extra: clear any leftover file info
+        fileInfo.innerHTML = '';
+    }
+    
+    // optional: if user selects new file after previous prediction, reset old results and enable button
+    function addFileChangeReset() {
+        // additional event: when file is handled via handleFile we reset result; already done
+    }
+    
+    // Ensure that when image preview gets replaced, we clear previous API result
+    const originalHandleFile = handleFile;
+    window.handleFile = function(file) {
+        resetResultDisplay();
+        originalHandleFile(file);
+    };
+    // Override to keep scope
+    handleFile = function(file) {
+        resetResultDisplay();
+        originalHandleFile(file);
+    };
+    
+    // rebind to use new handleFile
+    function patchFileHandler() {
+        // replace function reference globally
+        window.handleFile = handleFile;
+    }
+    
+    // start everything
+    function init() {
+        initUI();
+        setupDragAndDrop();
+        setupClickZone();
+        setupPredict();
+        patchFileHandler();
+        // Extra: reset fileInput if needed
+        fileInput.value = '';
+        // If drop or file selection, the result clears anyway
+    }
+    
+    init();
+</script>
+</body>
+</html>
